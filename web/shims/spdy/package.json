@@ -1,0 +1,7 @@
+{
+  "name": "spdy",
+  "version": "4.0.2",
+  "description": "Compatibility shim: HTTP/2 dev server is not used; falls back to Node's http/https servers.",
+  "main": "index.js",
+  "license": "MIT"
+}
