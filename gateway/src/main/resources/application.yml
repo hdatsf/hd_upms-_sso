@@ -1,0 +1,72 @@
+server:
+  port: ${GATEWAY_PORT:7000}
+
+spring:
+  application:
+    name: upms-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:123456}
+      database: ${REDIS_DATABASE:0}
+      timeout: 2s
+      connect-timeout: 2s
+  cloud:
+    gateway:
+      routes:
+        - id: upms-backend-api
+          uri: ${BACKEND_URI:http://127.0.0.1:7001}
+          predicates:
+            - Path=/api/**
+          filters:
+            - StripPrefix=1
+        - id: upms-backend-auth
+          uri: ${BACKEND_URI:http://127.0.0.1:7001}
+          predicates:
+            - Path=/auth/**
+      httpclient:
+        connect-timeout: 2000
+        response-timeout: 5s
+      default-filters:
+        - PreserveHostHeader
+
+upms:
+  web:
+    # 网关托管前端：外部用户只访问网关一个地址（默认 http://localhost:7000）。
+    enabled: ${UPMS_WEB_ENABLED:true}
+    root: ${UPMS_WEB_ROOT:web/dist}
+    index: index.html
+  jwt:
+    # 必须与 backend 的 JWT_SECRET 完全一致；生产通过环境变量覆盖。
+    secret: ${JWT_SECRET:upms-local-dev-secret-change-me-32bytes!}
+    issuer: upms
+    clock-skew-seconds: ${JWT_CLOCK_SKEW:0}
+  blacklist:
+    # redis | memory（memory 仅用于测试）
+    store: ${UPMS_BLACKLIST_STORE:redis}
+    key-prefix: ${UPMS_BLACKLIST_KEY_PREFIX:login:blacklist:}
+  auth:
+    # 精确匹配；/api 前缀会同时映射到去掉 /api 的路径。
+    whitelist: ${UPMS_AUTH_WHITELIST:/auth/login,/auth/refresh,/actuator/health}
+  cors:
+    # 同源（网关托管页面）不触发 CORS；保留 8000 仅用于 Umi dev server 联调。
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:7000,http://127.0.0.1:7000,http://localhost:8000,http://127.0.0.1:8000}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+  health:
+    # 健康检查不依赖 Redis/下游，避免 Redis 抖动导致 liveness 失败。
+    redis:
+      enabled: false
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO
+    com.upms.gateway: INFO
